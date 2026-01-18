@@ -9,7 +9,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 
-<body x-data="gestionTaches()">
+<body x-data="gestionTaches()" x-init="init()">
 
     <div>
         <!-- Partie du haut : Titre et Bouton -->
@@ -20,20 +20,42 @@
             </button>
         </header>
 
+        <div>
+            <div>
+                <!-- Fonctionnalité avancée : Filtrer les tâches par statut -->
+                <label>Filtrer par statut</label>
+                <select x-model="filtreStatut">
+                    <option value="Tous">Tous</option>
+                    <option value="À faire">À faire</option>
+                    <option value="En cours">En cours</option>
+                    <option value="Terminé">Terminé</option>
+                </select>
+            </div>
+
+            <div>
+                <!-- Fonctionnalité avancée : Rechercher une tâche par titre -->
+                <label>Rechercher par titre</label>
+                <input type="text" x-model="rechercheTitre" placeholder="Tapez un titre...">
+            </div>
+        </div>
+
         <!-- Les 3 Colonnes (À faire, En cours, Terminé) -->
         <div>
 
             <!-- Boucle pour créer les 3 colonnes automatiquement -->
             <template x-for="statutCol in ['À faire', 'En cours', 'Terminé']" :key="statutCol">
-                <div>
-                    <!-- Titre de la colonne et compteur -->
+                <div x-show="filtreStatut === 'Tous' || filtreStatut === statutCol">
+                    <!-- Fonctionnalité avancée : Indiquer le nombre total de tâches par statut -->
                     <div>
-                        <h2 x-text="statutCol"></h2>
+                        <h2>
+                            <span x-text="statutCol"></span>
+                            (<span x-text="compterParStatut(statutCol)"></span>)
+                        </h2>
                     </div>
 
                     <!-- Liste des tâches dans la colonne -->
                     <div>
-                        <template x-for="tache in taches.filter(t => t.statut === statutCol)" :key="tache.id">
+                        <template x-for="tache in tachesPourColonne(statutCol)" :key="tache.id">
                             <!-- La carte de la tâche -->
                             <div @click="ouvrirFenetreModif(tache)">
 
@@ -48,15 +70,25 @@
                                 <div>
                                     <span x-text="tache.dateCreation"></span>
 
+                                    <select @change="changerStatut(tache.id, $event.target.value)" @click.stop>
+                                        <option value="À faire" :selected="tache.statut === 'À faire'">À faire</option>
+                                        <option value="En cours" :selected="tache.statut === 'En cours'">En cours</option>
+                                        <option value="Terminé" :selected="tache.statut === 'Terminé'">Terminé</option>
+                                    </select>
+
                                     <button @click.stop="ouvrirFenetreModif(tache)">
                                         Modif.
+                                    </button>
+
+                                    <button @click.stop="supprimerTache(tache.id)" style="background-color: red; color: white;">
+                                        Supprimer
                                     </button>
                                 </div>
                             </div>
                         </template>
 
                         <!-- Si la colonne est vide -->
-                        <div x-show="taches.filter(t => t.statut === statutCol).length === 0">
+                        <div x-show="tachesPourColonne(statutCol).length === 0">
                             Aucune tâche
                         </div>
                     </div>
@@ -109,6 +141,9 @@
                     { id: 1, titre: 'Exemple 1', description: 'Ceci est une tâche test.', statut: 'À faire', dateCreation: '2024-03-20' },
                     { id: 2, titre: 'Exemple 2', description: 'Tâche terminée.', statut: 'Terminé', dateCreation: '2024-03-21' }
                 ],
+
+                filtreStatut: 'Tous',
+                rechercheTitre: '',
 
                 // Variables pour gérer l'affichage du formulaire
                 afficherModal: false,   // Est-ce que le formulaire est visible ?
@@ -172,12 +207,78 @@
                         };
                         this.taches.push(nouvelleTache); // On l'ajoute à la liste
                     }
+                    this.sauvegarderTaches();
                     this.fermerModal(); // On ferme la fenêtre
                 },
 
                 // Pour fermer la fenêtre
                 fermerModal() {
                     this.afficherModal = false;
+                },
+
+                // Pour supprimer une tâche
+                supprimerTache(id) {
+                    if (!confirm('Êtes-vous sûr de vouloir supprimer cette tâche ?')) {
+                        return;
+                    }
+                    this.taches = this.taches.filter(t => t.id !== id);
+                    this.sauvegarderTaches();
+                },
+
+                // Pour changer le statut d'une tâche
+                changerStatut(id, nouveauStatut) {
+                    let index = this.taches.findIndex(t => t.id === id);
+                    if (index !== -1) {
+                        this.taches[index].statut = nouveauStatut;
+                        this.sauvegarderTaches();
+                    }
+                },
+
+                // Fonctionnalité avancée : Rechercher une tâche par titre
+                tachesFiltrees() {
+                    let resultat = this.taches;
+
+                    if (this.rechercheTitre && this.rechercheTitre.trim() !== '') {
+                        let terme = this.rechercheTitre.trim().toLowerCase();
+                        resultat = resultat.filter(t => (t.titre || '').toLowerCase().includes(terme));
+                    }
+
+                    return resultat;
+                },
+
+                // Fonctionnalité avancée : Filtrer les tâches par statut
+                tachesPourColonne(statutCol) {
+                    let resultat = this.tachesFiltrees();
+                    resultat = resultat.filter(t => t.statut === statutCol);
+
+                    if (this.filtreStatut !== 'Tous') {
+                        resultat = resultat.filter(t => t.statut === this.filtreStatut);
+                    }
+
+                    return resultat;
+                },
+
+                // Fonctionnalité avancée : Indiquer le nombre total de tâches par statut
+                compterParStatut(statut) {
+                    return this.taches.filter(t => t.statut === statut).length;
+                },
+
+                // Pour sauvegarder dans localStorage
+                sauvegarderTaches() {
+                    localStorage.setItem('taches', JSON.stringify(this.taches));
+                },
+
+                // Pour charger depuis localStorage
+                chargerTaches() {
+                    let tachesSauvegardees = localStorage.getItem('taches');
+                    if (tachesSauvegardees) {
+                        this.taches = JSON.parse(tachesSauvegardees);
+                    }
+                },
+
+                // Initialisation
+                init() {
+                    this.chargerTaches();
                 }
             }
         }
