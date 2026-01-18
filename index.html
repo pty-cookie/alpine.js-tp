@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projet Tâches AlpineJS</title>
+    <!-- On charge AlpineJS pour le code -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+
+<body x-data="gestionTaches()" x-init="init()">
+
+    <div>
+        <!-- Partie du haut : Titre et Bouton -->
+        <header>
+            <h1>Mes Tâches</h1>
+            <button @click="ouvrirFenetreAjout()">
+                + Nouvelle Tâche
+            </button>
+        </header>
+
+        <!-- Les 3 Colonnes (À faire, En cours, Terminé) -->
+        <div>
+
+            <!-- Boucle pour créer les 3 colonnes automatiquement -->
+            <template x-for="statutCol in ['À faire', 'En cours', 'Terminé']" :key="statutCol">
+                <div>
+                    <!-- Titre de la colonne et compteur -->
+                    <div>
+                        <h2 x-text="statutCol"></h2>
+                    </div>
+
+                    <!-- Liste des tâches dans la colonne -->
+                    <div>
+                        <template x-for="tache in taches.filter(t => t.statut === statutCol)" :key="tache.id">
+                            <!-- La carte de la tâche -->
+                            <div @click="ouvrirFenetreModif(tache)">
+
+                                <div>
+                                    <h3 x-text="tache.titre"></h3>
+                                    <!-- Le statut affiché en couleur -->
+                                    <span :style="{ color: tache.statut === 'À faire' ? 'red' : tache.statut === 'En cours' ? 'orange' : 'green' }" x-text="tache.statut"></span>
+                                </div>
+
+                                <p x-text="tache.description"></p>
+
+                                <div>
+                                    <span x-text="tache.dateCreation"></span>
+
+                                    <select @change="changerStatut(tache.id, $event.target.value)" @click.stop>
+                                        <option value="À faire" :selected="tache.statut === 'À faire'">À faire</option>
+                                        <option value="En cours" :selected="tache.statut === 'En cours'">En cours</option>
+                                        <option value="Terminé" :selected="tache.statut === 'Terminé'">Terminé</option>
+                                    </select>
+
+                                    <button @click.stop="ouvrirFenetreModif(tache)">
+                                        Modif.
+                                    </button>
+
+                                    <button @click.stop="supprimerTache(tache.id)" style="background-color: red; color: white;">
+                                        Supprimer
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Si la colonne est vide -->
+                        <div x-show="taches.filter(t => t.statut === statutCol).length === 0">
+                            Aucune tâche
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+        </div>
+    </div>
+
+    <!-- Le Formulaire (fenêtre qui s'ouvre au milieu) -->
+    <div x-show="afficherModal" x-cloak>
+        <div @click.away="fermerModal()">
+            <h2 x-text="modeEdition ? 'Modifier la tâche' : 'Ajouter une tâche'"></h2>
+
+            <form @submit.prevent="validerFormulaire()">
+                <div>
+                    <label>Titre</label>
+                    <input type="text" x-model="formulaire.titre" required>
+                </div>
+
+                <div>
+                    <label>Description</label>
+                    <textarea x-model="formulaire.description" rows="3"></textarea>
+                </div>
+
+                <div>
+                    <label>Statut</label>
+                    <select x-model="formulaire.statut">
+                        <option value="À faire">À faire</option>
+                        <option value="En cours">En cours</option>
+                        <option value="Terminé">Terminé</option>
+                    </select>
+                </div>
+
+                <div>
+                    <button type="button" @click="fermerModal()">
+                        Annuler
+                    </button>
+                    <button type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function gestionTaches() {
+            return {
+                // Liste de nos tâches
+                taches: [
+                    { id: 1, titre: 'Exemple 1', description: 'Ceci est une tâche test.', statut: 'À faire', dateCreation: '2024-03-20' },
+                    { id: 2, titre: 'Exemple 2', description: 'Tâche terminée.', statut: 'Terminé', dateCreation: '2024-03-21' }
+                ],
+
+                // Variables pour gérer l'affichage du formulaire
+                afficherModal: false,   // Est-ce que le formulaire est visible ?
+                modeEdition: false,     // false = on ajoute, true = on modifie
+                idTacheModifiee: null,  // L'ID de la tâche qu'on modifie (si besoin)
+
+                // Les données du formulaire
+                formulaire: {
+                    titre: '',
+                    description: '',
+                    statut: 'À faire',
+                    dateCreation: ''
+                },
+
+                // Quand on clique sur "Nouvelle Tâche"
+                ouvrirFenetreAjout() {
+                    this.modeEdition = false; // On n'est pas en mode édition
+                    this.idTacheModifiee = null;
+                    // On vide le formulaire
+                    this.formulaire = {
+                        titre: '',
+                        description: '',
+                        statut: 'À faire',
+                        dateCreation: ''
+                    };
+                    this.afficherModal = true; // On affiche la fenêtre
+                },
+
+                // Quand on clique sur "Modif."
+                ouvrirFenetreModif(tache) {
+                    this.modeEdition = true; // On est en mode édition
+                    this.idTacheModifiee = tache.id;
+                    // On remplit le formulaire avec les infos de la tâche
+                    this.formulaire = {
+                        titre: tache.titre,
+                        description: tache.description,
+                        statut: tache.statut,
+                        dateCreation: tache.dateCreation
+                    };
+                    this.afficherModal = true; // On affiche la fenêtre
+                },
+
+                // Quand on valide le formulaire
+                validerFormulaire() {
+                    if (this.modeEdition) {
+                        // Si on modifie une tâche existante
+                        let index = this.taches.findIndex(t => t.id === this.idTacheModifiee);
+                        if (index !== -1) {
+                            this.taches[index].titre = this.formulaire.titre;
+                            this.taches[index].description = this.formulaire.description;
+                            this.taches[index].statut = this.formulaire.statut;
+                        }
+                    } else {
+                        // Si on ajoute une nouvelle tâche
+                        let nouvelleTache = {
+                            id: Date.now(), // On crée un ID unique avec la date
+                            titre: this.formulaire.titre,
+                            description: this.formulaire.description,
+                            statut: this.formulaire.statut,
+                            dateCreation: new Date().toLocaleDateString()
+                        };
+                        this.taches.push(nouvelleTache); // On l'ajoute à la liste
+                    }
+                    this.sauvegarderTaches();
+                    this.fermerModal(); // On ferme la fenêtre
+                },
+
+                // Pour fermer la fenêtre
+                fermerModal() {
+                    this.afficherModal = false;
+                },
+
+                // Pour supprimer une tâche
+                supprimerTache(id) {
+                    this.taches = this.taches.filter(t => t.id !== id);
+                    this.sauvegarderTaches();
+                },
+
+                // Pour changer le statut d'une tâche
+                changerStatut(id, nouveauStatut) {
+                    let index = this.taches.findIndex(t => t.id === id);
+                    if (index !== -1) {
+                        this.taches[index].statut = nouveauStatut;
+                        this.sauvegarderTaches();
+                    }
+                },
+
+                // Pour sauvegarder dans localStorage
+                sauvegarderTaches() {
+                    localStorage.setItem('taches', JSON.stringify(this.taches));
+                },
+
+                // Pour charger depuis localStorage
+                chargerTaches() {
+                    let tachesSauvegardees = localStorage.getItem('taches');
+                    if (tachesSauvegardees) {
+                        this.taches = JSON.parse(tachesSauvegardees);
+                    }
+                },
+
+                // Initialisation
+                init() {
+                    this.chargerTaches();
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
