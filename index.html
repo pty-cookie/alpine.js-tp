@@ -4,59 +4,90 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Projet Tâches AlpineJS</title>
-    <!-- On charge AlpineJS pour le code -->
+    <title>Projet Tâches AlpineJS - Complet</title>
+    <!-- On charge Tailwind CSS pour le style et AlpineJS pour le code -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
 </head>
 
-<body x-data="gestionTaches()">
+<body class="bg-gray-100 p-8" x-data="gestionTaches()" x-init="init()">
 
-    <div>
-        <!-- Partie du haut : Titre et Bouton -->
-        <header>
-            <h1>Mes Tâches</h1>
-            <button @click="ouvrirFenetreAjout()">
+    <div class="max-w-6xl mx-auto">
+        <!-- Partie du haut : Titre, Recherche et Bouton -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <h1 class="text-3xl font-bold text-gray-800">Mes Tâches</h1>
+
+            <!-- Barre de Recherche (Fonctionnalité Avancée) -->
+            <div class="flex-1 max-w-md w-full">
+                <input type="search" x-model="recherche" placeholder="Rechercher une tâche..."
+                    class="w-full px-4 py-2 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
+            </div>
+
+            <button @click="ouvrirFenetreAjout()"
+                class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition whitespace-nowrap">
                 + Nouvelle Tâche
             </button>
         </header>
 
         <!-- Les 3 Colonnes (À faire, En cours, Terminé) -->
-        <div>
+        <div class="flex flex-col md:flex-row gap-6 overflow-x-auto pb-4">
 
             <!-- Boucle pour créer les 3 colonnes automatiquement -->
             <template x-for="statutCol in ['À faire', 'En cours', 'Terminé']" :key="statutCol">
-                <div>
+                <div class="flex-1 min-w-[300px] bg-gray-200 rounded-lg p-4">
                     <!-- Titre de la colonne et compteur -->
-                    <div>
-                        <h2 x-text="statutCol"></h2>
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold text-gray-700" x-text="statutCol"></h2>
+                        <!-- Compteur (Fonctionnalité Avancée) -->
+                        <span class="bg-gray-300 text-gray-700 text-sm px-2 py-1 rounded-full"
+                            x-text="filtrerTaches(statutCol).length"></span>
                     </div>
 
-                    <!-- Liste des tâches dans la colonne -->
-                    <div>
-                        <template x-for="tache in taches.filter(t => t.statut === statutCol)" :key="tache.id">
+                    <!-- Affichage refactorisée des taches par statut  -->
+                    <div class="space-y-3">
+                        <template x-for="tache in filtrerTaches(statutCol)" :key="tache.id">
                             <!-- La carte de la tâche -->
-                            <div @click="ouvrirFenetreModif(tache)">
+                            <div class="bg-white p-4 rounded shadow cursor-pointer hover:shadow-md transition border-l-4 border-blue-500"
+                                @click="ouvrirFenetreModif(tache)">
 
-                                <div>
-                                    <h3 x-text="tache.titre"></h3>
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="font-bold text-gray-800" x-text="tache.titre"></h3>
                                     <!-- Le statut affiché en couleur -->
-                                    <span :style="{ color: tache.statut === 'À faire' ? 'red' : tache.statut === 'En cours' ? 'orange' : 'green' }" x-text="tache.statut"></span>
+                                    <span class="text-xs font-semibold px-2 py-0.5 rounded border" :class="{
+                                              'bg-gray-100 text-gray-800 border-gray-300': tache.statut === 'À faire',
+                                              'bg-yellow-100 text-yellow-800 border-yellow-300': tache.statut === 'En cours',
+                                              'bg-green-100 text-green-800 border-green-300': tache.statut === 'Terminé'
+                                          }" x-text="tache.statut"></span>
                                 </div>
 
-                                <p x-text="tache.description"></p>
+                                <p class="text-sm text-gray-600 mb-3" x-text="tache.description"></p>
 
-                                <div>
-                                    <span x-text="tache.dateCreation"></span>
+                                <div class="flex justify-between items-center mt-2 border-t pt-2">
+                                    <span class="text-xs text-gray-500" x-text="tache.dateCreation"></span>
 
-                                    <button @click.stop="ouvrirFenetreModif(tache)">
-                                        Modif.
-                                    </button>
+                                    <!-- Boutons d'action -->
+                                    <div class="flex gap-2">
+                                        <button @click.stop="ouvrirFenetreModif(tache)"
+                                            class="text-xs bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600">
+                                            Modif.
+                                        </button>
+                                        <button @click.stop="supprimerTache(tache.id)"
+                                            class="text-xs bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600">
+                                            Suppr.
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </template>
 
-                        <!-- Si la colonne est vide -->
-                        <div x-show="taches.filter(t => t.statut === statutCol).length === 0">
+                        <!-- Si la colonne est vide (après filtre) -->
+                        <div x-show="filtrerTaches(statutCol).length === 0"
+                            class="text-center text-gray-500 italic text-sm mt-4">
                             Aucune tâche
                         </div>
                     </div>
@@ -67,35 +98,42 @@
     </div>
 
     <!-- Le Formulaire (fenêtre qui s'ouvre au milieu) -->
-    <div x-show="afficherModal" x-cloak>
-        <div @click.away="fermerModal()">
-            <h2 x-text="modeEdition ? 'Modifier la tâche' : 'Ajouter une tâche'"></h2>
+    <div x-show="afficherModal" x-cloak
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6" @click.away="fermerModal()">
+            <h2 class="text-xl font-bold mb-4" x-text="modeEdition ? 'Modifier la tâche' : 'Ajouter une tâche'"></h2>
 
             <form @submit.prevent="validerFormulaire()">
-                <div>
-                    <label>Titre</label>
-                    <input type="text" x-model="formulaire.titre" required>
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-bold mb-2">Titre</label>
+                    <input type="text" x-model="formulaire.titre" required
+                        class="w-full border p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
 
-                <div>
-                    <label>Description</label>
-                    <textarea x-model="formulaire.description" rows="3"></textarea>
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-bold mb-2">Description</label>
+                    <textarea x-model="formulaire.description" rows="3"
+                        class="w-full border p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
                 </div>
 
-                <div>
-                    <label>Statut</label>
-                    <select x-model="formulaire.statut">
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-bold mb-2">Statut</label>
+                    <select x-model="formulaire.statut"
+                        class="w-full border p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
                         <option value="À faire">À faire</option>
                         <option value="En cours">En cours</option>
                         <option value="Terminé">Terminé</option>
                     </select>
                 </div>
 
-                <div>
-                    <button type="button" @click="fermerModal()">
+                <div class="flex justify-end gap-2 mt-6">
+                    <button type="button" @click="fermerModal()"
+                        class="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 text-gray-800">
                         Annuler
                     </button>
-                    <button type="submit">Enregistrer</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 rounded hover:bg-blue-700 text-white font-bold">
+                        Enregistrer
+                    </button>
                 </div>
             </form>
         </div>
@@ -104,16 +142,14 @@
     <script>
         function gestionTaches() {
             return {
-                // Liste de nos tâches
-                taches: [
-                    { id: 1, titre: 'Exemple 1', description: 'Ceci est une tâche test.', statut: 'À faire', dateCreation: '2024-03-20' },
-                    { id: 2, titre: 'Exemple 2', description: 'Tâche terminée.', statut: 'Terminé', dateCreation: '2024-03-21' }
-                ],
+                // Données
+                taches: [],
+                recherche: '', // Pour la barre de recherche
 
                 // Variables pour gérer l'affichage du formulaire
-                afficherModal: false,   // Est-ce que le formulaire est visible ?
-                modeEdition: false,     // false = on ajoute, true = on modifie
-                idTacheModifiee: null,  // L'ID de la tâche qu'on modifie (si besoin)
+                afficherModal: false,
+                modeEdition: false,
+                idTacheModifiee: null,
 
                 // Les données du formulaire
                 formulaire: {
@@ -123,38 +159,76 @@
                     dateCreation: ''
                 },
 
-                // Quand on clique sur "Nouvelle Tâche"
+                // --- FONCTIONS ---
+
+                // Initialisation : Charge les données
+                init() {
+                    console.log("Application démarrée");
+                    let sauvegarde = localStorage.getItem('taches_projet_l2');
+                    if (sauvegarde) {
+                        this.taches = JSON.parse(sauvegarde);
+                    } else {
+                        // Données démo si vide
+                        this.taches = [
+                            { id: 1, titre: 'Faire les courses', description: 'Acheter du lait et du pain.', statut: 'À faire', dateCreation: '2024-01-01' },
+                            { id: 2, titre: 'Réviser le partiel', description: 'Chapitre 1 à 5 du cours de JS.', statut: 'En cours', dateCreation: '2024-01-02' }
+                        ];
+                    }
+                },
+
+                // Sauvegarde
+                sauvegarder() {
+                    localStorage.setItem('taches_projet_l2', JSON.stringify(this.taches));
+                },
+
+                // FONCTION CLE : Filtrer les tâches par statut ET recherche
+                filtrerTaches(statutVoulu) {
+                    if (!this.taches || this.taches.length === 0) {
+                        return [];
+                    }
+
+                    return this.taches.filter(t => {
+                        // 1. On vérifie le statut
+                        let bonStatut = (t.statut === statutVoulu);
+
+                        // 2. On vérifie si le titre correspond à la recherche (en minuscule pour ignorer la casse)
+                        let termeRecherche = this.recherche.toLowerCase();
+                        let titreCorrespond = t.titre.toLowerCase().includes(termeRecherche);
+
+                        return bonStatut && titreCorrespond;
+                    });
+                },
+
+                // Ouvre le formulaire pour AJOUTER
                 ouvrirFenetreAjout() {
-                    this.modeEdition = false; // On n'est pas en mode édition
+                    this.modeEdition = false;
                     this.idTacheModifiee = null;
-                    // On vide le formulaire
                     this.formulaire = {
                         titre: '',
                         description: '',
                         statut: 'À faire',
                         dateCreation: ''
                     };
-                    this.afficherModal = true; // On affiche la fenêtre
+                    this.afficherModal = true;
                 },
 
-                // Quand on clique sur "Modif."
+                // Ouvre le formulaire pour MODIFIER
                 ouvrirFenetreModif(tache) {
-                    this.modeEdition = true; // On est en mode édition
+                    this.modeEdition = true;
                     this.idTacheModifiee = tache.id;
-                    // On remplit le formulaire avec les infos de la tâche
                     this.formulaire = {
                         titre: tache.titre,
                         description: tache.description,
                         statut: tache.statut,
                         dateCreation: tache.dateCreation
                     };
-                    this.afficherModal = true; // On affiche la fenêtre
+                    this.afficherModal = true;
                 },
 
                 // Quand on valide le formulaire
                 validerFormulaire() {
                     if (this.modeEdition) {
-                        // Si on modifie une tâche existante
+                        // Modification
                         let index = this.taches.findIndex(t => t.id === this.idTacheModifiee);
                         if (index !== -1) {
                             this.taches[index].titre = this.formulaire.titre;
@@ -162,20 +236,29 @@
                             this.taches[index].statut = this.formulaire.statut;
                         }
                     } else {
-                        // Si on ajoute une nouvelle tâche
+                        // Ajout
                         let nouvelleTache = {
-                            id: Date.now(), // On crée un ID unique avec la date
+                            id: Date.now(),
                             titre: this.formulaire.titre,
                             description: this.formulaire.description,
                             statut: this.formulaire.statut,
                             dateCreation: new Date().toLocaleDateString()
                         };
-                        this.taches.push(nouvelleTache); // On l'ajoute à la liste
+                        this.taches.push(nouvelleTache);
                     }
-                    this.fermerModal(); // On ferme la fenêtre
+                    this.sauvegarder();
+                    this.fermerModal();
                 },
 
-                // Pour fermer la fenêtre
+                // Supprimer une tâche (AVEC CONFIRMATION)
+
+                supprimerTache(id) {
+                    if (confirm("Êtes-vous sûr de vouloir supprimer cette tâche ?")) {
+                        this.taches = this.taches.filter(t => t.id !== id);
+                        this.sauvegarder();
+                    }
+                },
+
                 fermerModal() {
                     this.afficherModal = false;
                 }
